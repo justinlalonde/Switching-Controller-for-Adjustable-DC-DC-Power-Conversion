@@ -36,7 +36,7 @@ The end goal was a fully adjustable buck converter, from 3 V up to V<sub>IN</sub
 I put the project on hold in September after breadboard circuit failure during testing of phase 1. This repository documents the design, the math and the simulations I completed, and what I learned along the way.
 
 <p align="center">
-  <img src="images/Phase2_schematic.png" width="1000">
+  <img src="images/Phase2_Schematic.png" width="1000">
 </p>
 <p align="center"><em>Figure 1: Phase 2 schematic, synchronous buck with analog Type-III voltage-mode control (KiCad).</em></p>
 
@@ -68,18 +68,18 @@ The signal path of Phase 2 is: the FPGA sets the reference through the DAC, the 
 
 Here's an overview of what each block does:
 
-- **Power stage (*Topology*)**: ...
-- **Gate driver (*MOSFET DRIVER*)**: ...
-- **Type-III compensator**: ...
-- **Ramp generator and PWM comparator**: ...
-- **Reference DAC**: ...
-- **Power rails**: ...
-- **FPGA**: ...
+- **Power stage (*Topology*)**: This block is composed of the two N-channel MOSFETs (Q1 high-side, Q2 low-side) which act as synchronous switches for the buck converter, followed by the LC output filter (L1 and the output capacitors) and the RC damping branch (R1 and C19).
+- **Gate driver (*MOSFET DRIVER*)**: This block uses the UCC27211D half-bridge gate driver IC to allow two 3.3 V-level digital signals from the FPGA (`BRIDGE_HI` and `BRIDGE_LO`) to drive the gates of the power stage's two MOSFET switches. The driver is supplied from the 12 V input, and the high-side gate is driven through a bootstrap capacitor (C11) between HB and HS.
+- **Type-III compensator**: The Type-III compensator (see reference in TI's [SLVA662](https://www.ti.com/lit/an/slva662/slva662.pdf)) uses an op-amp circuit to implement compensation within the switching controller. It compares the feedback from V<sub>OUT</sub> to the reference voltage V<sub>REF</sub> and produces the error voltage V<sub>E</sub>. In combination with the ramp generator and the comparator, V<sub>E</sub> directly sets the duty cycle of the PWM signal which the analog control circuitry aims to generate.
+- **Ramp generator and PWM comparator**: The *MAX6018* 1.6 V reference charges the capacitor C32 through R6, and the *2N7000* (Q3) discharges C32 every switching period when the FPGA asserts `RAMP_RST`. Two op-amp stages (a buffer, then a gain of 2) produce the ramp V<sub>RAMP</sub>. The *LM311* comparator compares V<sub>E</sub> to V<sub>RAMP</sub>, and its output `COMP_OUT` (pulled up to 3.3 V) is high while V<sub>E</sub> is above the ramp, which gives a PWM signal whose duty cycle follows V<sub>E</sub>.
+- **Reference DAC**: This digital to analog converter (*DAC121S101*, set by the FPGA over SPI and followed by an op-amp buffer) generates the reference voltage for the Type-III compensator circuit. This voltage has a direct effect on the regulated output voltage, since the compensator makes V<sub>OUT</sub> follow V<sub>REF</sub> through the feedback divider, so changing the DAC code adjusts V<sub>OUT</sub>.
+- **Power rails**: Three linear regulators (low drop-out, LDO) regulate the input 12 V to 10 V, 5 V and 3.3 V, which are all needed for the circuitry present in Phase 2's circuit (for example 10 V for the compensator op-amps and the comparator, 5 V for the ramp reference and buffer, and 3.3 V for the DAC and the logic-level pull-ups).
+- **FPGA**: Handles the real time sampling and processing of the PWM signal generated from the analog circuits, generates the HI/LO commands (`BRIDGE_HI` / `BRIDGE_LO`) for the half-bridge, sets the reference through the DAC and handles the resetting of the ramp generator (discharging the C32 capacitor every PWM cycle).
 
 Phase 1 schematic and breadboard:
 
 <p align="center">
-  <img src="images/Phase1_schematic.png" width="480">
+  <img src="images/Phase1_Schematic.png" width="480">
   &nbsp;&nbsp;
   <img src="images/Phase1_breadboard_id.png" width="480">
 </p>
