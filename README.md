@@ -1,11 +1,12 @@
 # Switching Controller for Adjustable DC/DC Power Conversion
-Discrete-component synchronous buck converter with an analog Type-III voltage-mode compensator and an *FPGA* handling the digital side, built around the *UCC27211* half-bridge gate driver
+Design of three different switching circuits for buck-converter-topology controllers using discrete analog and power electronics components and an FPGA board.
 
-<!-- TODO: confirm board (Basys 3 / Artix-7?) and dates -->
-**Month 2026 - Month 2026 (on hold)**
+**August 2026 - Today (on hold)**
+
+> ⚠️ **Project on hold.** Only Phases 1 and 2 were designed, and Phase 1 and 2 were built on breadboards but never brought up successfully. Phases 3 and 4 are still planned. See the [phase table](#project-overview) for the status of each phase.
 
 <p align="center">
-  <img src="images/Phase2_breadboard_id.png" width="1000">
+  <img src="images/Phase2_breadboard_view.jpg" width="600">
 </p>
 
 ## Table of Contents
@@ -21,37 +22,38 @@ Discrete-component synchronous buck converter with an analog Type-III voltage-mo
 - [References](#references)
 
 ## Project Overview
-After my [digital oscilloscope](https://github.com/justinlalonde/YOUR-OSCILLOSCOPE-REPO) project, where I learned RTL design, I wanted a project as close to the design of an integrated circuit as I could get with discrete parts. Since I'm interested in power electronics, I chose a DC/DC buck converter, built to replicate how a real buck controller IC works internally, using the *TI LM25141-Q1* (a peak current-mode controller driving external MOSFETs) as the reference.
+After my [digital oscilloscope](https://github.com/justinlalonde/Digital-Oscilloscope-and-Arbitrary-Function-Generator) project, where I learned RTL design, I wanted a project as close to the design of an integrated circuit as I could get with discrete parts. Since I'm interested in power electronics, I chose a DC/DC buck converter, built to replicate how a real buck controller IC works internally, using for example the *TI LM25141-Q1* (a peak current-mode controller driving external MOSFETs) as a reference.
 
 The end goal was a fully adjustable buck converter, from 3 V up to V<sub>IN</sub> minus some dropout, with overcurrent protection and constant-voltage / constant-current operation. Design targets: 5 V to 20 V input, 3 V to 12 V output, 2 A maximum, switching frequency between 100 kHz and 400 kHz. To get there gradually, the project was split into four phases:
 
 | Phase | Description | Status |
 |---|---|---|
-| 1 | Open-loop asynchronous buck (diode rectification) | Schematic done |
-| 2 | Synchronous buck, voltage-mode control with a Type-III compensator | Schematic done, built on breadboard (TODO: confirm which circuit the drivers died on), first power-up unsuccessful (see [Testing and Lessons Learned](#testing-and-lessons-learned)) |
+| 1 | Open-loop asynchronous buck (diode rectification) | Schematic done, built on breadboard, first power-up unsuccessful (see [Testing and Lessons Learned](#testing-and-lessons-learned)) |
+| 2 | Synchronous buck, voltage-mode control with a Type-III compensator | Schematic done, built on breadboard, no power-up due to phase 1 test failures |
 | 3 | Synchronous buck, peak current-mode control with a Type-II compensator | Planned |
 | 4 | Digital features: CCM/DCM detection, frequency foldback, adjustable voltage and current limit | Planned |
 
-<!-- TODO: the Phase 1 breadboard photo appears in System Architecture, so update the Phase 1 status in the table above (built and tested, or schematic only) -->
-
-I put the project on hold after Phase 2. This repository documents the design, the math and the simulations I completed, and what I learned along the way.
+I put the project on hold in September after breadboard circuit failure during testing of phase 1. This repository documents the design, the math and the simulations I completed, and what I learned along the way.
 
 <p align="center">
   <img src="images/Phase2_schematic.png" width="1000">
 </p>
+<p align="center"><em>Figure 1: Phase 2 schematic, synchronous buck with analog Type-III voltage-mode control (KiCad).</em></p>
+
+<p align="center">
+  <img src="images/Phase2_breadboard_id.png" width="1000">
+</p>
+<p align="center"><em>Figure 2: Annotated Phase 2 breadboard.</em></p>
 
 ## Key Features
 **Phase 1: open-loop asynchronous buck**
 - *STP36NF06L* N-channel MOSFET as the high-side switch and *STPS1045D* Schottky diode as the freewheeling diode
 - *UCC27211D* gate driver, bootstrap capacitor between HB and HS, high-side input driven by the FPGA (low-side input grounded)
-- 47 µH inductor with 22 µF ceramic and 220 µF electrolytic output capacitors
-<!-- TODO: the simulation and the compensator design use C = 66 µF (3 x 22 µF) plus a 220 µF damper branch (Phase 2). Say which output capacitors were actually on the Phase 1 board. -->
+- LC output filter made of a 47 µH inductor and three 22 µF ceramic capacitors (66 µF in total), plus a 220 µF electrolytic capacitor in the damping branch
 
 **Phase 2: synchronous voltage-mode buck**
-<!-- TODO: on the Phase 2 schematic the output load R1 is 1 ohm / 0.5 W, which would dissipate 25 W at 5 V and does not match the 2 A maximum. Check the value and rating (and update the schematic image if it changes). -->
 - Second *STP36NF06L* as low-side switch; dead time generated in the FPGA since the *UCC27211* has no shoot-through protection of its own
-<!-- TODO: on the Phase 2 KiCad schematic both HI and LI are labelled BRIDGE_HI. If that is a labelling error, fix the label (separate BRIDGE_LO signal with dead time) and re-export the PDF/PNG. If it is the real wiring, this dead-time statement is not true for the built circuit. -->
-- Analog Type-III compensator (op-amp *TLC2272*), designed with TI's SLVA662 method
+- Analog Type-III compensator (op-amp *TLC2272*), designed with TI's [SLVA662](https://www.ti.com/lit/an/slva662/slva662.pdf) method
 - Analog PWM modulator: ramp generator (*MAX6018* 1.6 V reference, *2N7000* reset controlled by the FPGA, op-amp buffer) and *LM311* comparator whose output goes back to the FPGA
 - Reference voltage generated by a *DAC121S101* (12-bit SPI) located on the breadboard next to the compensator, to keep the sensitive analog reference away from long jumper wires
 - 10 V, 5 V and 3.3 V rails from *LM2937ET* regulators fed by a 12 V supply
@@ -62,6 +64,7 @@ The signal path of Phase 2 is: the FPGA sets the reference through the DAC, the 
 <p align="center">
   <img src="images/block_diagram.png" width="900">
 </p>
+<p align="center"><em>Figure 3: Block diagram of Phase 2 showing the FPGA (digital), analog control and power paths.</em></p>
 
 Here's an overview of what each block does:
 
@@ -80,6 +83,7 @@ Phase 1 schematic and breadboard:
   &nbsp;&nbsp;
   <img src="images/Phase1_breadboard_id.png" width="480">
 </p>
+<p align="center"><em>Figure 4 (left): Phase 1 schematic, open-loop asynchronous buck. Figure 5 (right): annotated Phase 1 breadboard.</em></p>
 
 Full schematics (KiCad exports): [`schematics/`](schematics/).
 
@@ -97,17 +101,18 @@ Note that the model and the compensator below are evaluated at one operating poi
 ## Simulation
 The switching circuit was simulated in time domain with *Simulink / Simscape Electrical* to size the inductor and capacitors and study startup. With L = 47 µH, C = 66 µF and a 10 Ω load, the output rings for a long time at startup, as predicted by the model above (damping ratio of about 0.07 including the inductor resistance).
 
-The plot below shows the same startup with the averaged small-signal model (MATLAB, duty-cycle step to D = 0.42 for a 5 V target, 10 Ω load). With the LC filter alone the output peaks near 9 V (about 80 % overshoot) and rings at about 2.9 kHz for several milliseconds, which is why the design adds an RC damper (0.92 Ω in series with 220 µF) and a feedback loop.
+The plot below shows the same startup with the averaged small-signal model (MATLAB, duty-cycle step to D = 0.42 for a 5 V target, 10 Ω load). With the LC filter alone the output peaks near 9 V (about 80 % overshoot) and rings at about 2.9 kHz for several milliseconds, which is why the design adds an RC damper (1 Ω in series with 220 µF) and a feedback loop.
 <!-- TODO: check that this matches the real order of events (was the damper added because of this ringing?). --> With the damper, the peak drops to about 6.6 V and the ringing is gone after about 1 ms.
 
 <p align="center">
   <img src="images/matlab_startup_ringing.png" width="550">
 </p>
+<p align="center"><em>Figure 6: Open-loop startup into a 10 Ω load (D = 0.42), with and without the RC damper (averaged model, MATLAB).</em></p>
 
 ## Compensator Design (MATLAB)
-The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's SLVA662 [[4]](#references)) was sized with the MATLAB script [`type3_compensator_design.m`](matlab/type3_compensator_design.m) (helpers [`mybode.m`](matlab/mybode.m) and [`mypzmap.m`](matlab/mypzmap.m) replace `bode()` and `pzmap()`, which did not work on MATLAB Online). The script goes in four steps:
+The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's [SLVA662](https://www.ti.com/lit/an/slva662/slva662.pdf) [[4]](#references)) was sized with the MATLAB script [`type3_compensator_design.m`](matlab/type3_compensator_design.m) (helpers [`mybode.m`](matlab/mybode.m) and [`mypzmap.m`](matlab/mypzmap.m) replace `bode()` and `pzmap()`, which did not work on MATLAB Online). The script goes in four steps:
 
-1. **Plant.** The power stage is written as a 3rd-order state-space model (inductor current, output capacitor, RC damper) and divided by the PWM ramp amplitude V<sub>m</sub>. The RC damper (0.92 Ω + 220 µF) is there to add damping at light load, where the LC resonance (2.86 kHz) is almost undamped.
+1. **Plant.** The power stage is written as a 3rd-order state-space model (inductor current, output capacitor, RC damper) and divided by the PWM ramp amplitude V<sub>m</sub>. The RC damper (R1 = 1 Ω and C19 = 220 µF on the schematic; the script models 0.92 Ω plus the 82 mΩ ESR of the capacitor, about 1 Ω in total) is there to add damping at light load, where the LC resonance (2.86 kHz) is almost undamped.
 2. **Targets.** I chose the compensator zeros (600 Hz and 1 kHz) to cancel the LC double pole, the poles (3.6 kHz and 5.4 kHz) to roll the gain off well before f<sub>sw</sub> = 200 kHz, and a crossover of 1.2 kHz.
 3. **Gain and components.** The gain is set so that the loop gain is 1 at the crossover for the worst-case load (155 mA, the CCM/DCM boundary at 47 µH), then converted to resistor and capacitor values with R1 = 10 kΩ fixed.
 4. **Checks.** Phase and gain margin for the worst case and for loads up to 1.5 A, closed-loop poles and step response.
@@ -123,6 +128,7 @@ The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's SLVA6
   &nbsp;&nbsp;
   <img src="images/matlab_compensator_bode.png" width="420">
 </p>
+<p align="center"><em>Figure 7 (left): Bode plot of the plant at the worst-case load (155 mA). Figure 8 (right): Bode plot of the Type-III compensator.</em></p>
 
 | Load current | 155 mA | 200 mA | 300 mA | 500 mA | 800 mA | 1 A | 1.5 A |
 |---|---|---|---|---|---|---|---|
@@ -136,6 +142,7 @@ The loop is stable over the whole load range, and the worst case is the lightest
   &nbsp;&nbsp;
   <img src="images/matlab_step_response.png" width="420">
 </p>
+<p align="center"><em>Figure 9 (left): Open-loop Bode plot L(s) at the worst-case load. Figure 10 (right): closed-loop step response at the worst-case load.</em></p>
 
 The Bode plots above use rad/s on the frequency axis (the 1.2 kHz crossover target is about 7.5·10<sup>3</sup> rad/s, the 3.1 kHz margin crossing about 1.9·10<sup>4</sup> rad/s).
 
