@@ -62,7 +62,7 @@ I put the project on hold in September after breadboard circuit failure during t
 The signal path of Phase 2 is: the FPGA sets the reference through the DAC, the Type-III compensator compares the divided output voltage to that reference and produces the error voltage V<sub>E</sub>, and the comparator compares V<sub>E</sub> to the ramp. The comparator output (`COMP_OUT`) goes back to the FPGA, which resets the ramp each switching period and generates the high-side and low-side gate commands with dead time for the gate driver.
 
 <p align="center">
-  <img src="images/block_diagram.png" width="900">
+  <img src="images/Phase2_block_diagram.png" width="900">
 </p>
 <p align="center"><em>Figure 3: Block diagram of Phase 2 showing the FPGA (digital), analog control and power paths.</em></p>
 
@@ -90,11 +90,9 @@ Full schematics (KiCad exports): [`schematics/`](schematics/).
 ## Small-Signal Model
 I derived the control-to-output transfer function of the synchronous buck from the two switch states (state-space averaging, linearization around an operating point), following the approach of Nwachukwu's paper on buck converter modelling and control [[1]](#references) and the MIT 6.622 Power Electronics lectures [[2]](#references). The full derivation is in [`math/Small_signal_buck_model.pdf`](math/Small_signal_buck_model.pdf). The result is
 
-```
-Gvd(s) = R·Vg / ( R·L·C·s² + (R·C·RL + L)·s + (R + RL) )
-```
+$$G_{vd}(s)=\frac{R\,V_g}{R L C\,s^{2}+\left(R C R_L+L\right)s+\left(R+R_L\right)}$$
 
-i.e. a second-order system with resonance f<sub>0</sub> = 1/(2π) · sqrt((R + R<sub>L</sub>)/(R·L·C)) and damping that gets worse as the load gets lighter. For L = 47 µH, C = 66 µF and R<sub>L</sub> = 40 mΩ, f<sub>0</sub> ≈ 2.9 kHz and the damping ratio goes from 0.15 at 1.5 A to 0.03 at 50 mA, which is the main thing the compensator has to deal with.
+i.e. a second-order system with resonance $f_0=\frac{1}{2\pi}\sqrt{\frac{R+R_L}{RLC}}$ and damping that gets worse as the load gets lighter. For $L = 47\,\mu\text{H}$, $C = 66\,\mu\text{F}$ and $R_L = 40\,\text{m}\Omega$, $f_0 \approx 2.9\,\text{kHz}$ and the damping ratio goes from 0.15 at 1.5 A to 0.03 at 50 mA, which is the main thing the compensator has to deal with.
 
 Note that the model and the compensator below are evaluated at one operating point, V<sub>IN</sub> = 12 V and V<sub>OUT</sub> = 5 V, which is also how the breadboard rails are supplied, and not over the full 5 V to 20 V input range of the design targets. The plant gain is proportional to V<sub>IN</sub>, so at 20 V the loop gain would be about 4 dB higher and the gain margin about 4 dB lower (estimate, not simulated).
 
