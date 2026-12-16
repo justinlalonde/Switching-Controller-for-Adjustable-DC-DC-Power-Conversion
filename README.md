@@ -90,17 +90,14 @@ Full schematics (KiCad exports): [`schematics/`](schematics/).
 ## Small-Signal Model
 I derived the control-to-output transfer function of the synchronous buck from the two switch states (state-space averaging, linearization around an operating point), following the approach of Nwachukwu's paper on buck converter modelling and control [[1]](#references) and the MIT 6.622 Power Electronics lectures [[2]](#references). The full derivation is in [`math/Small_signal_buck_model.pdf`](math/Small_signal_buck_model.pdf). The result is
 
-$$G_{vd}(s)=\frac{R\,V_g}{R L C\,s^{2}+\left(R C R_L+L\right)s+\left(R+R_L\right)}$$
+$$G_{vd}(s)=\frac{R V_g}{R L C \cdot s^{2}+\left(R C R_L+L\right)s+\left(R+R_L\right)}$$
 
-i.e. a second-order system with resonance $f_0=\frac{1}{2\pi}\sqrt{\frac{R+R_L}{RLC}}$ and damping that gets worse as the load gets lighter. For $L = 47\,\mu\text{H}$, $C = 66\,\mu\text{F}$ and $R_L = 40\,\text{m}\Omega$, $f_0 \approx 2.9\,\text{kHz}$ and the damping ratio goes from 0.15 at 1.5 A to 0.03 at 50 mA, which is the main thing the compensator has to deal with.
-
-Note that the model and the compensator below are evaluated at one operating point, V<sub>IN</sub> = 12 V and V<sub>OUT</sub> = 5 V, which is also how the breadboard rails are supplied, and not over the full 5 V to 20 V input range of the design targets. The plant gain is proportional to V<sub>IN</sub>, so at 20 V the loop gain would be about 4 dB higher and the gain margin about 4 dB lower (estimate, not simulated).
+i.e. a second-order system with resonance $f_0=\frac{1}{2\pi}\sqrt{\frac{R+R_L}{RLC}}$ and damping that gets worse as the load gets lighter. For $L = 47\text{ µH}$, $C = 66\text{ µF}$ and $R_L = 40\text{ mΩ}$, $f_0 \approx 2.9\text{ kHz}$ and the damping ratio goes from 0.15 at 1.5 A to 0.03 at 50 mA, which is the main thing the compensator has to deal with. Note that the model and the compensator below are evaluated at one operating point, V<sub>IN</sub> = 12 V and V<sub>OUT</sub> = 5 V.
 
 ## Simulation
-The switching circuit was simulated in time domain with *Simulink / Simscape Electrical* to size the inductor and capacitors and study startup. With L = 47 µH, C = 66 µF and a 10 Ω load, the output rings for a long time at startup, as predicted by the model above (damping ratio of about 0.07 including the inductor resistance).
+The switching circuit was simulated in time domain to size the inductor and capacitors and study startup. With L = 47 µH, C = 66 µF and a 10 Ω load, the output rings for a long time at startup, as predicted by the model above (damping ratio of about 0.07 including the inductor resistance).
 
 The plot below shows the same startup with the averaged small-signal model (MATLAB, duty-cycle step to D = 0.42 for a 5 V target, 10 Ω load). With the LC filter alone the output peaks near 9 V (about 80 % overshoot) and rings at about 2.9 kHz for several milliseconds, which is why the design adds an RC damper (1 Ω in series with 220 µF) and a feedback loop.
-<!-- TODO: check that this matches the real order of events (was the damper added because of this ringing?). --> With the damper, the peak drops to about 6.6 V and the ringing is gone after about 1 ms.
 
 <p align="center">
   <img src="images/matlab_startup_ringing.png" width="550">
@@ -115,11 +112,11 @@ The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's [SLVA
 3. **Gain and components.** The gain is set so that the loop gain is 1 at the crossover for the worst-case load (155 mA, the CCM/DCM boundary at 47 µH), then converted to resistor and capacitor values with R1 = 10 kΩ fixed.
 4. **Checks.** Phase and gain margin for the worst case and for loads up to 1.5 A, closed-loop poles and step response.
 
-| Component | R2 | R3 | C1 | C2 | C3 |
-|---|---|---|---|---|---|
-| Calculated value | 10.34 kΩ | 2.00 kΩ | 15.39 nF | 22.10 nF | 2.85 nF |
+| Component | R1 | R2 | R3 | C1 | C2 | C3 |
+|---|---|---|---|---|---|---|
+| Calculated value | 10 kΩ (fixed) | 10.34 kΩ | 2.00 kΩ | 15.39 nF | 22.10 nF | 2.85 nF |
 
-<!-- TODO: say which standard values (E24/E96) you actually used on the breadboard, and whether R1 = 10k. -->
+R1-R3 and C1-C3 follow the SLVA662 naming. On the schematic, the compensator's R1 is R12, and C1, C2 and C3 are C7, C21 and C22, while the schematic's own R1 is the damping resistor.
 
 <p align="center">
   <img src="images/matlab_plant_bode.png" width="420">
@@ -142,11 +139,9 @@ The loop is stable over the whole load range, and the worst case is the lightest
 </p>
 <p align="center"><em>Figure 9 (left): Open-loop Bode plot L(s) at the worst-case load. Figure 10 (right): closed-loop step response at the worst-case load.</em></p>
 
-The Bode plots above use rad/s on the frequency axis (the 1.2 kHz crossover target is about 7.5·10<sup>3</sup> rad/s, the 3.1 kHz margin crossing about 1.9·10<sup>4</sup> rad/s).
-
 The script was used to pick the compensator values *before* building the control board: change L, C, the damper or the targets, rerun, and read off new R and C values and the margins. The calculated values were not verified on the bench, since the first power-up of the breadboard was unsuccessful (see below).
 
-**Note on the ramp amplitude.** The script uses a PWM ramp amplitude of V<sub>m</sub> = 10 V as a design target. The ramp on the Phase 2 schematic currently peaks near 3 V (1.6 V reference charging C32 through R6, then the op-amp stage U4B with a gain of 1 + R8/R7 = 2). Since that gain is set by R7 and R8, the ramp amplitude can be adjusted during prototyping so that it matches the V<sub>m</sub> assumed in the design and covers the range of V<sub>E</sub>, as long as the output of U4B stays within its supply rails. This keeps the calculated compensator values consistent with the circuit: R2, C1 and C3 scale with V<sub>m</sub> (R3 and C2 do not).
+**Note on the ramp amplitude.** The script uses a PWM ramp amplitude of V<sub>m</sub> = 10 V as a design target. The ramp on the Phase 2 schematic currently peaks near 3 V (1.6 V reference charging C32 through R6, then the op-amp stage U4B with a gain of 1 + R8/R7 = 2). Since that gain is set by R7 and R8, the ramp amplitude can be adjusted during prototyping so that it matches the V<sub>m</sub> assumed in the design and covers the range of V<sub>E</sub>, as long as the output of U4B stays within its supply rails. This keeps the calculated compensator values consistent with the circuit.
 
 <!-- TODO (check before publishing): the script also counts the feedback divider (27k/10k, ratio 0.27) as a gain in the loop, while the schematic has R12 = 10k and R4 = 27k directly at the op-amp inverting input. This changes R2, C1 and C3 as well. Update the table above once you know which values were built. -->
 
