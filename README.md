@@ -85,14 +85,52 @@ Gvd(s) = R·Vg / ( R·L·C·s² + (R·C·RL + L)·s + (R + RL) )
 i.e. a second-order system with resonance f<sub>0</sub> = 1/(2π) · sqrt((R + R<sub>L</sub>)/(R·L·C)) and damping that gets worse as the load gets lighter. For L = 47 µH, C = 66 µF and R<sub>L</sub> = 40 mΩ, f<sub>0</sub> ≈ 2.9 kHz and the damping ratio goes from 0.15 at 1.5 A to 0.03 at 50 mA, which is the main thing the compensator has to deal with.
 
 ## Simulation
-The switching circuit was simulated in time domain with *Simulink / Simscape Electrical* to size the inductor and capacitors and study startup. With L = 47 µH, C = 66 µF and a 10 Ω load, the output rings for a long time at startup, as predicted by the model above (damping ratio of about 0.07 including the inductor resistance). The frequency response of the plant for three loads can be reproduced with [`simulation/matlab/buck_plant_bode.m`](simulation/matlab/buck_plant_bode.m).
+The switching circuit was simulated in time domain with *Simulink / Simscape Electrical* to size the inductor and capacitors and study startup. With L = 47 µH, C = 66 µF and a 10 Ω load, the output rings for a long time at startup, as predicted by the model above (damping ratio of about 0.07 including the inductor resistance).
 
-<!-- TODO: add the startup plot and the Bode plot to docs/images/ -->
+<!-- TODO: add the startup plot to docs/images/ -->
 <p align="center">
   <img src="docs/images/startup_ringing.png" width="500">
-  &nbsp;&nbsp;
-  <img src="docs/images/plant_bode.png" width="500">
 </p>
+
+## Compensator Design (MATLAB)
+The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's SLVA662 [[4]](#references)) was sized with the MATLAB script [`type3_compensator_design.m`](simulation/matlab/type3_compensator_design.m) (helpers `mybode.m` and `mypzmap.m` replace `bode()` and `pzmap()`, which did not work on MATLAB Online). The script goes in four steps:
+
+1. **Plant.** The power stage is written as a 3rd-order state-space model (inductor current, output capacitor, RC damper) and divided by the PWM ramp amplitude V<sub>m</sub>. The RC damper (0.92 Ω + 220 µF) is there to add damping at light load, where the LC resonance (2.86 kHz) is almost undamped.
+2. **Targets.** I chose the compensator zeros (600 Hz and 1 kHz) to cancel the LC double pole, the poles (3.6 kHz and 5.4 kHz) to roll the gain off well before f<sub>sw</sub> = 200 kHz, and a crossover of 1.2 kHz.
+3. **Gain and components.** The gain is set so that the loop gain is 1 at the crossover for the worst-case load (155 mA, the CCM/DCM boundary at 47 µH), then converted to resistor and capacitor values with R1 = 10 kΩ fixed.
+4. **Checks.** Phase and gain margin for the worst case and for loads up to 1.5 A, closed-loop poles and step response.
+
+| Component | R2 | R3 | C1 | C2 | C3 |
+|---|---|---|---|---|---|
+| Calculated value | 10.34 kΩ | 2.00 kΩ | 15.39 nF | 22.10 nF | 2.85 nF |
+
+<!-- TODO: say which standard values (E24/E96) you actually used on the breadboard, and whether R1 = 10k. -->
+
+<p align="center">
+  <img src="docs/images/type3_plant_bode.png" width="420">
+  &nbsp;&nbsp;
+  <img src="docs/images/type3_compensator_bode.png" width="420">
+</p>
+
+| Load current | 155 mA | 200 mA | 300 mA | 500 mA | 800 mA | 1 A | 1.5 A |
+|---|---|---|---|---|---|---|---|
+| Phase margin | 59.8° | 60.6° | 62.4° | 66.1° | 71.9° | 76.0° | 87.4° |
+| Gain margin | 11.0 dB | 11.1 dB | 11.3 dB | 11.6 dB | 12.1 dB | 12.4 dB | 13.1 dB |
+
+The loop is stable over the whole load range, and the worst case is the lightest load. The loop gain stays close to 0 dB between about 0.4 and 3 kHz, so the 59.8° reported by MATLAB is measured at the last crossing (3.1 kHz) and not at the 1.2 kHz target. The closed-loop step response has no overshoot and settles in about 3 ms.
+
+<p align="center">
+  <img src="docs/images/type3_open_loop_bode.png" width="420">
+  &nbsp;&nbsp;
+  <img src="docs/images/type3_step_response.png" width="420">
+</p>
+
+The script was used to pick the compensator values *before* building the control board: change L, C, the damper or the targets, rerun, and read off new R and C values and the margins. The calculated values were not verified on the bench, since the first power-up of the breadboard was unsuccessful (see below).
+
+<!-- TODO (check before publishing, see notes from Claude):
+- The script uses Vm = 10 V, but the ramp on the schematic (MAX6018 1.6 V x gain of 2) peaks near 3 V.
+- The script counts the feedback divider (27k/10k, ratio 0.27) as a gain in the loop, and the schematic has R12 = 10k and R4 = 27k directly at the op-amp inverting input.
+Both change R2, C1 and C3 (R3 and C2 do not change). Update the table above once you know which values were built. -->
 
 ## Testing and Lessons Learned
 <!-- TODO: write this in your own words. Facts you told me:
@@ -102,7 +140,7 @@ The switching circuit was simulated in time domain with *Simulink / Simscape Ele
 **Coming soon...**
 
 ## Future Improvements
-1. Finish the Type-III compensator design (zero and pole placement from the small-signal model, margin across the load range) and compare the predicted frequency response to bench measurements.
+1. Compare the predicted loop response of the Type-III compensator to bench measurements, and recheck the ramp amplitude and feedback divider assumptions in the script.
 
 2. Move to peak current-mode control (Phase 3) with a current-sense amplifier, an analog comparator and slope compensation, the way the *LM25141-Q1* does it, which would reduce the compensator to Type II.
 
