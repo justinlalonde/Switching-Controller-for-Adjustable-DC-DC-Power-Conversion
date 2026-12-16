@@ -129,6 +129,34 @@ if saveFigs, exportFig(gcf, 'matlab_closed_loop_pz'); end
 
 zpk(Gplant_worst), zpk(Hcomp_phys)
 
+%% ---------------- Open-loop startup ringing (no compensator) ----------------
+% Duty-cycle step from 0 to D = Vtarget/Vg into a 10 ohm load, averaged model.
+% Compares the bare LC filter with the RC damper in place.
+R_start  = 10;                 % load (ohm)
+Vtarget  = 5;                  % target output (V)
+D        = Vtarget / Vg;       % duty cycle step
+tStart   = 0:1e-6:10e-3;       % 10 ms window
+
+G_bare   = buildDampedPlant(R_L, Lval, Cval, R_start, 1e9,      Cd, Vg);  % Rd huge = damper disconnected
+G_damped = buildDampedPlant(R_L, Lval, Cval, R_start, Rd_total, Cd, Vg);
+y_bare   = D * step(G_bare,   tStart);
+y_damped = D * step(G_damped, tStart);
+Vfinal   = D * dcgain(G_damped);
+
+[pk_b, ib] = max(y_bare);   [pk_d, id] = max(y_damped);
+fprintf('\nStartup into %.0f ohm, D = %.3f (final %.2f V):\n', R_start, D, Vfinal);
+fprintf('  no damper: peak %.2f V (%.0f %% overshoot) at %.2f ms\n', pk_b, (pk_b/Vfinal-1)*100, tStart(ib)*1e3);
+fprintf('  damper   : peak %.2f V (%.0f %% overshoot) at %.2f ms\n', pk_d, (pk_d/Vfinal-1)*100, tStart(id)*1e3);
+
+figure('Color','w');
+plot(tStart*1e3, y_bare, 'LineWidth', 1.3); hold on;
+plot(tStart*1e3, y_damped, 'LineWidth', 1.3);
+yline(Vfinal, 'k--');
+grid on; xlabel('Time (ms)'); ylabel('V_{OUT} (V)');
+title(sprintf('Open-loop startup, D = %.2f, %.0f \\Omega load', D, R_start));
+legend('LC only', 'with RC damper', 'final value', 'Location', 'northeast');
+if saveFigs, exportFig(gcf, 'matlab_startup_ringing'); end
+
 %% ---------------- Local functions ----------------
 function G = buildDampedPlant(R_L, L, C, R, Rd, Cd, Vg)
 % States: iL, vC (output cap), vCd (damper cap). Output: vC. Input: duty d.
