@@ -71,7 +71,7 @@ Here's an overview of what each block does:
 - **Power stage (*Topology*)**: This block is composed of the two N-channel MOSFETs (Q1 high-side, Q2 low-side) which act as synchronous switches for the buck converter, followed by the LC output filter (L1 and the output capacitors) and the RC damping branch (R1 and C19).
 - **Gate driver (*MOSFET DRIVER*)**: This block uses the UCC27211D half-bridge gate driver IC to allow two 3.3 V-level digital signals from the FPGA (`BRIDGE_HI` and `BRIDGE_LO`) to drive the gates of the power stage's two MOSFET switches. The driver is supplied from the 12 V input, and the high-side gate is driven through a bootstrap capacitor (C11) between HB and HS.
 - **Type-III compensator**: The Type-III compensator (see reference in TI's [SLVA662](https://www.ti.com/lit/an/slva662/slva662.pdf)) uses an op-amp circuit to implement compensation within the switching controller. It compares the feedback from V<sub>OUT</sub> to the reference voltage V<sub>REF</sub> and produces the error voltage V<sub>E</sub>. In combination with the ramp generator and the comparator, V<sub>E</sub> directly sets the duty cycle of the PWM signal which the analog control circuitry aims to generate.
-- **Ramp generator and PWM comparator**: The *MAX6018* 1.6 V reference charges the capacitor C32 through R6, and the *2N7000* (Q3) discharges C32 every switching period when the FPGA asserts `RAMP_RST`. Two op-amp stages (a buffer, then a gain of 2) produce the ramp V<sub>RAMP</sub>. The *LM311* comparator compares V<sub>E</sub> to V<sub>RAMP</sub>, and its output `COMP_OUT` (pulled up to 3.3 V) is high while V<sub>E</sub> is above the ramp, which gives a PWM signal whose duty cycle follows V<sub>E</sub>.
+- **Ramp generator and PWM comparator**: The *MAX6018* 1.6 V reference charges the capacitor C32 through R6, and the *2N7000* (Q3) discharges C32 every switching period when the FPGA asserts `RAMP_RST`. Two op-amp stages (a buffer, then a gain stage set by R7 and R8, a gain of 2 as drawn) produce the ramp V<sub>RAMP</sub>. The *LM311* comparator compares V<sub>E</sub> to V<sub>RAMP</sub>, and its output `COMP_OUT` (pulled up to 3.3 V) is high while V<sub>E</sub> is above the ramp, which gives a PWM signal whose duty cycle follows V<sub>E</sub>.
 - **Reference DAC**: This digital to analog converter (*DAC121S101*, set by the FPGA over SPI and followed by an op-amp buffer) generates the reference voltage for the Type-III compensator circuit. This voltage has a direct effect on the regulated output voltage, since the compensator makes V<sub>OUT</sub> follow V<sub>REF</sub> through the feedback divider, so changing the DAC code adjusts V<sub>OUT</sub>.
 - **Power rails**: Three linear regulators (low drop-out, LDO) regulate the input 12 V to 10 V, 5 V and 3.3 V, which are all needed for the circuitry present in Phase 2's circuit (for example 10 V for the compensator op-amps and the comparator, 5 V for the ramp reference and buffer, and 3.3 V for the DAC and the logic-level pull-ups).
 - **FPGA**: Handles the real time sampling and processing of the PWM signal generated from the analog circuits, generates the HI/LO commands (`BRIDGE_HI` / `BRIDGE_LO`) for the half-bridge, sets the reference through the DAC and handles the resetting of the ramp generator (discharging the C32 capacitor every PWM cycle).
@@ -114,7 +114,7 @@ The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's [SLVA
 
 | Component | R1 | R2 | R3 | C1 | C2 | C3 |
 |---|---|---|---|---|---|---|
-| Calculated value | 10 kΩ (fixed) | 10.34 kΩ | 2.00 kΩ | 15.39 nF | 22.10 nF | 2.85 nF |
+| Calculated value | 10 kΩ (fixed) | 2.80 kΩ | 2.00 kΩ | 56.93 nF | 22.10 nF | 10.54 nF |
 
 R1-R3 and C1-C3 follow the SLVA662 naming. On the schematic, the compensator's R1 is R12, and C1, C2 and C3 are C7, C21 and C22, while the schematic's own R1 is the damping resistor.
 
@@ -141,19 +141,18 @@ The loop is stable over the whole load range, and the worst case is the lightest
 
 The script was used to pick the compensator values *before* building the control board: change L, C, the damper or the targets, rerun, and read off new R and C values and the margins. The calculated values were not verified on the bench, since the first power-up of the breadboard was unsuccessful (see below).
 
-**Note on the ramp amplitude.** The script uses a PWM ramp amplitude of V<sub>m</sub> = 10 V as a design target. The ramp on the Phase 2 schematic currently peaks near 3 V (1.6 V reference charging C32 through R6, then the op-amp stage U4B with a gain of 1 + R8/R7 = 2). Since that gain is set by R7 and R8, the ramp amplitude can be adjusted during prototyping so that it matches the V<sub>m</sub> assumed in the design and covers the range of V<sub>E</sub>, as long as the output of U4B stays within its supply rails. This keeps the calculated compensator values consistent with the circuit.
+**Note on the loop.** The compensator input resistor R1 (R12 on the schematic) goes straight to the inverting input of the op-amp, which is a virtual ground for AC signals. The resistor from that node to ground (R4, 27 kΩ) therefore does not appear in the loop gain: it only sets the DC relation V<sub>OUT</sub> = V<sub>REF</sub> · (1 + R12/R4). The script follows this, with no feedback-divider factor in L(s).
 
-<!-- TODO (check before publishing): the script also counts the feedback divider (27k/10k, ratio 0.27) as a gain in the loop, while the schematic has R12 = 10k and R4 = 27k directly at the op-amp inverting input. This changes R2, C1 and C3 as well. Update the table above once you know which values were built. -->
+**Note on the ramp amplitude.** The script uses a PWM ramp amplitude of V<sub>m</sub> = 10 V as a design target. The ramp on the Phase 2 schematic as drawn peaks near 3 V (1.6 V reference charging C32 through R6, then the op-amp stage U4B with a gain of 1 + R8/R7 = 2). Since that gain is set by R7 and R8, it is raised during prototyping to match the V<sub>m</sub> assumed in the design: the ramp peaks near 1.5 V before U4B, so a gain of about 6.5 (for example R7 = 10 kΩ and R8 = 56 kΩ) gives a ramp of about 10 V, as long as the output of U4B stays within its supply rails and covers the range of V<sub>E</sub>. The ramp is an exponential RC charge and not a straight line, so the modulator gain of 1/V<sub>m</sub> is an approximation.
+
+**Note on the output range.** As drawn (R12 = 10 kΩ, R4 = 27 kΩ), V<sub>OUT</sub> = 1.37 · V<sub>REF</sub>, so a 3.3 V DAC reaches at most about 4.5 V, which is below the 5 V design point and the 12 V target. Swapping the two resistors (27 kΩ in series, 10 kΩ to ground) gives 3.7 · V<sub>REF</sub>, about 12.2 V at 3.3 V. In that case the compensator input resistor becomes 27 kΩ and the compensator is scaled accordingly (resistors × 2.7, capacitors ÷ 2.7), which leaves the loop response unchanged.
 
 ## Testing and Lessons Learned
-<!-- TODO: write this in your own words. Facts you told me:
-- first power-up of the breadboard killed both gate drivers immediately
-- root cause not identified
--->
+
 **Coming soon...**
 
 ## Future Improvements
-1. Compare the predicted loop response of the Type-III compensator to bench measurements, and recheck the ramp amplitude and feedback divider assumptions in the script.
+1. Compare the predicted loop response of the Type-III compensator to bench measurements, and recheck the ramp amplitude (R7/R8) and the feedback divider orientation (output range) on the board.
 
 2. Move to peak current-mode control (Phase 3) with a current-sense amplifier, an analog comparator and slope compensation, the way the *LM25141-Q1* does it, which would reduce the compensator to Type II.
 
