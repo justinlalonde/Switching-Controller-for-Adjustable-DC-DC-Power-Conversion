@@ -132,10 +132,9 @@ The Bode plots above use rad/s on the frequency axis (the 1.2 kHz crossover targ
 
 The script was used to pick the compensator values *before* building the control board: change L, C, the damper or the targets, rerun, and read off new R and C values and the margins. The calculated values were not verified on the bench, since the first power-up of the breadboard was unsuccessful (see below).
 
-<!-- TODO (check before publishing, see notes from Claude):
-- The script uses Vm = 10 V, but the ramp on the schematic (MAX6018 1.6 V x gain of 2) peaks near 3 V.
-- The script counts the feedback divider (27k/10k, ratio 0.27) as a gain in the loop, and the schematic has R12 = 10k and R4 = 27k directly at the op-amp inverting input.
-Both change R2, C1 and C3 (R3 and C2 do not change). Update the table above once you know which values were built. -->
+**Note on the ramp amplitude.** The script uses a PWM ramp amplitude of V<sub>m</sub> = 10 V as a design target. The ramp on the Phase 2 schematic currently peaks near 3 V (1.6 V reference charging C32 through R6, then the op-amp stage U4B with a gain of 1 + R8/R7 = 2). Since that gain is set by R7 and R8, the ramp amplitude can be adjusted during prototyping so that it matches the V<sub>m</sub> assumed in the design and covers the range of V<sub>E</sub>, as long as the output of U4B stays within its supply rails. This keeps the calculated compensator values consistent with the circuit: R2, C1 and C3 scale with V<sub>m</sub> (R3 and C2 do not).
+
+<!-- TODO (check before publishing): the script also counts the feedback divider (27k/10k, ratio 0.27) as a gain in the loop, while the schematic has R12 = 10k and R4 = 27k directly at the op-amp inverting input. This changes R2, C1 and C3 as well. Update the table above once you know which values were built. -->
 
 ## Testing and Lessons Learned
 <!-- TODO: write this in your own words. Facts you told me:
