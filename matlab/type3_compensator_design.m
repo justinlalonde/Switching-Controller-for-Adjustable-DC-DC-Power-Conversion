@@ -15,10 +15,11 @@
 % for bode() / pzmap(), MATLAB Online workaround) in the same folder.
 % Figures are saved as PNG in the current folder; nothing else is written.
 %
-% NOTE (see README, "Compensator design"): the plot of the loop assumes
-%   Vm = 10 V ramp and a feedback divider factor in the loop (divider_in_loop = true),
-%   exactly as in the original live script. Check both against the schematic
-%   before building the values.
+% NOTE (see README, "Compensator Design (MATLAB)"): the loop matches the Phase 2
+%   schematic. The feedback resistor R12 (R1 here) goes straight into the op-amp
+%   inverting input, which is a virtual ground for AC, so the resistor to GND (R4)
+%   does not enter the loop gain and there is no divider factor in L(s).
+%   Vm = 10 V is a design target: R7/R8 (ramp gain stage U4B) must be set to get it.
 
 clear; clc; close all;
 s = tf('s');
@@ -29,7 +30,7 @@ R_L   = 0.04;       % inductor DCR (ohm)
 Lval  = 47e-6;      % H
 Cval  = 66e-6;      % F  (3 x 22 uF)
 Vg    = 12;         % input voltage (V)
-Vm    = 10;         % PWM ramp amplitude (V)   <-- check against schematic
+Vm    = 10;         % PWM ramp amplitude (V): design target, set with R7/R8 (U4B gain)
 Rd    = 0.92;       % damper resistor (ohm)
 Cd    = 220e-6;     % damper capacitor (F)
 ESR_cd = 0.082;     % ESR of damper capacitor (ohm)
@@ -43,17 +44,13 @@ fc_target = 1200;
 fz1 = 600;   fz2 = 1000;       % compensator zeros
 fp1 = 3600;  fp2 = 5400;       % compensator poles (fp2 also rolls off before fsw/10)
 
-R1_comp = 10e3;                % compensator input resistor (SLVA662 "R1")
+R1_comp = 10e3;                % compensator input resistor (SLVA662 "R1"), R12 on the schematic
 
-% Feedback divider (Vout -> op-amp). Values as in the original run:
-%   bottom = 10k, top = 27k  (ratio ~0.27, Vref 0-3.3 V <-> Vout 3-12 V)
-R_bot = 10e3;  R_top = 27e3;
-divider_in_loop = true;        % true: original script (divider factor counted in loop)
-if divider_in_loop
-    divider_ratio = R_bot / (R_bot + R_top);
-else
-    divider_ratio = 1;
-end
+% Feedback resistor to GND at the op-amp inverting input (R4 on the schematic).
+% It only sets the DC relation Vout = Vref*(1 + R1_comp/R_gnd), not the loop gain.
+R_gnd = 27e3;
+fprintf('DC gain Vout/Vref = %.2f -> max Vout = %.2f V for Vref = 3.3 V (Vref = %.2f V needed for 5 V)\n', ...
+    1 + R1_comp/R_gnd, 3.3*(1 + R1_comp/R_gnd), 5/(1 + R1_comp/R_gnd));
 
 %% ---------------- Plant ----------------
 buildPlant = @(R) buildDampedPlant(R_L, Lval, Cval, R, Rd_total, Cd, Vg) / Vm;
@@ -75,7 +72,7 @@ Hproto = (1 + s/wz1)*(1 + s/wz2) / (s*(1 + s/wp1)*(1 + s/wp2));
 % Gain so that |L(jwc)| = 1 at the worst case
 mH = abs(evalfr(Hproto,      1j*wc));
 mG = abs(evalfr(Gplant_worst, 1j*wc));
-K  = 1/(mH*mG)/divider_ratio;
+K  = 1/(mH*mG);
 
 % Component values (SLVA662): R3,C2 give zero 1 / pole 1 ; R2,C1,C3 give zero 2 / pole 2
 R3 = R1_comp*wz1/(wp1 - wz1);
@@ -96,7 +93,7 @@ figure('Color','w'); mybode(Hcomp_phys); title('Type-III compensator');
 if saveFigs, exportFig(gcf, 'matlab_compensator_bode'); end
 
 %% ---------------- Margins, worst case ----------------
-L_worst = divider_ratio * Hcomp_phys * Gplant_worst;
+L_worst = Hcomp_phys * Gplant_worst;
 [Gm, Pm, Wcg, Wcp] = margin(L_worst);
 fprintf('\nWorst case (%.0f mA): PM = %.1f deg @ %.0f Hz, GM = %.1f dB @ %.0f Hz\n', ...
     I_worst*1e3, Pm, Wcp/(2*pi), 20*log10(Gm), Wcg/(2*pi));
@@ -111,7 +108,7 @@ if saveFigs, exportFig(gcf, 'matlab_open_loop_bode'); end
 I_list = [0.155 0.2 0.3 0.5 0.8 1.0 1.5];
 fprintf('\n  I (mA)   PM (deg)   GM (dB)   stable\n');
 for k = 1:numel(I_list)
-    Lk = divider_ratio * Hcomp_phys * buildPlant(5/I_list(k));
+    Lk = Hcomp_phys * buildPlant(5/I_list(k));
     [Gmk, Pmk] = margin(Lk);
     isStable = all(real(pole(feedback(Lk,1))) < 0);
     fprintf('  %6.0f   %8.1f   %7.1f   %d\n', I_list(k)*1e3, Pmk, 20*log10(Gmk), isStable);
