@@ -5,9 +5,8 @@ Discrete-component synchronous buck converter with an analog Type-III voltage-mo
 **Month 2026 - Month 2026 (on hold)**
 
 <p align="center">
-  <img src="docs/images/breadboard.jpg" width="1000">
+  <img src="images/Phase2_breadboard_id.png" width="1000">
 </p>
-<!-- TODO: breadboard photo, or the Phase 2 schematic image if you prefer -->
 
 ## Table of Contents
 
@@ -35,7 +34,7 @@ The end goal was a fully adjustable buck converter, from 3 V up to V<sub>IN</sub
 I put the project on hold after Phase 2. This repository documents the design, the math and the simulations I completed, and what I learned along the way.
 
 <p align="center">
-  <img src="docs/images/schematic_phase2_sync_voltage_mode.png" width="1000">
+  <img src="images/Phase2_schematic.png" width="1000">
 </p>
 
 ## Key Features
@@ -54,10 +53,7 @@ I put the project on hold after Phase 2. This repository documents the design, t
 ## System Architecture
 The signal path of Phase 2 is: the FPGA sets the reference through the DAC, the Type-III compensator compares the divided output voltage to that reference and produces the error voltage V<sub>E</sub>, and the comparator compares V<sub>E</sub> to the ramp. The comparator output (`COMP_OUT`) goes back to the FPGA, which resets the ramp each switching period and generates the high-side and low-side gate commands with dead time for the gate driver.
 
-<!-- TODO: block diagram image (reference DAC -> compensator -> comparator/ramp -> FPGA dead time -> gate driver -> power stage) -->
-<p align="center">
-  <img src="docs/images/block_diagram.png" width="900">
-</p>
+<!-- TODO: block diagram image (reference DAC -> compensator -> comparator/ramp -> FPGA dead time -> gate driver -> power stage), then add: <img src="images/block_diagram.png" width="900"> -->
 
 Here's an overview of what each block does:
 
@@ -69,14 +65,18 @@ Here's an overview of what each block does:
 - **Power rails**: ...
 - **FPGA**: ...
 
+Phase 1 schematic and breadboard:
+
 <p align="center">
-  <img src="docs/images/schematic_phase1_async_open_loop.png" width="700">
+  <img src="images/Phase1_schematic.png" width="480">
+  &nbsp;&nbsp;
+  <img src="images/Phase1_breadboard_id.png" width="480">
 </p>
 
-Full schematics (KiCad): [`hardware/schematics/`](hardware/schematics/).
+Full schematics (KiCad exports): [`schematics/`](schematics/).
 
 ## Small-Signal Model
-I derived the control-to-output transfer function of the synchronous buck from the two switch states (state-space averaging, linearization around an operating point), following the approach of Nwachukwu's paper on buck converter modelling and control [[1]](#references) and the MIT 6.622 Power Electronics lectures [[2]](#references). The full derivation is in [`docs/math/small_signal_model.pdf`](docs/math/small_signal_model.pdf). The result is
+I derived the control-to-output transfer function of the synchronous buck from the two switch states (state-space averaging, linearization around an operating point), following the approach of Nwachukwu's paper on buck converter modelling and control [[1]](#references) and the MIT 6.622 Power Electronics lectures [[2]](#references). The full derivation is in [`math/Small_signal_buck_model.pdf`](math/Small_signal_buck_model.pdf). The result is
 
 ```
 Gvd(s) = R·Vg / ( R·L·C·s² + (R·C·RL + L)·s + (R + RL) )
@@ -87,13 +87,10 @@ i.e. a second-order system with resonance f<sub>0</sub> = 1/(2π) · sqrt((R + R
 ## Simulation
 The switching circuit was simulated in time domain with *Simulink / Simscape Electrical* to size the inductor and capacitors and study startup. With L = 47 µH, C = 66 µF and a 10 Ω load, the output rings for a long time at startup, as predicted by the model above (damping ratio of about 0.07 including the inductor resistance).
 
-<!-- TODO: add the startup plot to docs/images/ -->
-<p align="center">
-  <img src="docs/images/startup_ringing.png" width="500">
-</p>
+<!-- TODO: add the startup plot, e.g. <img src="images/startup_ringing.png" width="500"> -->
 
 ## Compensator Design (MATLAB)
-The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's SLVA662 [[4]](#references)) was sized with the MATLAB script [`type3_compensator_design.m`](simulation/matlab/type3_compensator_design.m) (helpers `mybode.m` and `mypzmap.m` replace `bode()` and `pzmap()`, which did not work on MATLAB Online). The script goes in four steps:
+The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's SLVA662 [[4]](#references)) was sized with the MATLAB script [`type3_compensator_design.m`](matlab/type3_compensator_design.m) (helpers [`mybode.m`](matlab/mybode.m) and [`mypzmap.m`](matlab/mypzmap.m) replace `bode()` and `pzmap()`, which did not work on MATLAB Online). The script goes in four steps:
 
 1. **Plant.** The power stage is written as a 3rd-order state-space model (inductor current, output capacitor, RC damper) and divided by the PWM ramp amplitude V<sub>m</sub>. The RC damper (0.92 Ω + 220 µF) is there to add damping at light load, where the LC resonance (2.86 kHz) is almost undamped.
 2. **Targets.** I chose the compensator zeros (600 Hz and 1 kHz) to cancel the LC double pole, the poles (3.6 kHz and 5.4 kHz) to roll the gain off well before f<sub>sw</sub> = 200 kHz, and a crossover of 1.2 kHz.
@@ -107,9 +104,9 @@ The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's SLVA6
 <!-- TODO: say which standard values (E24/E96) you actually used on the breadboard, and whether R1 = 10k. -->
 
 <p align="center">
-  <img src="docs/images/type3_plant_bode.png" width="420">
+  <img src="images/matlab_plant_bode.png" width="420">
   &nbsp;&nbsp;
-  <img src="docs/images/type3_compensator_bode.png" width="420">
+  <img src="images/matlab_compensator_bode.png" width="420">
 </p>
 
 | Load current | 155 mA | 200 mA | 300 mA | 500 mA | 800 mA | 1 A | 1.5 A |
@@ -120,10 +117,12 @@ The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's SLVA6
 The loop is stable over the whole load range, and the worst case is the lightest load. The loop gain stays close to 0 dB between about 0.4 and 3 kHz, so the 59.8° reported by MATLAB is measured at the last crossing (3.1 kHz) and not at the 1.2 kHz target. The closed-loop step response has no overshoot and settles in about 3 ms.
 
 <p align="center">
-  <img src="docs/images/type3_open_loop_bode.png" width="420">
+  <img src="images/matlab_open_loop_bode.png" width="420">
   &nbsp;&nbsp;
-  <img src="docs/images/type3_step_response.png" width="420">
+  <img src="images/matlab_step_response.png" width="420">
 </p>
+
+The Bode plots above use rad/s on the frequency axis (the 1.2 kHz crossover target is about 7.5·10<sup>3</sup> rad/s, the 3.1 kHz margin crossing about 1.9·10<sup>4</sup> rad/s).
 
 The script was used to pick the compensator values *before* building the control board: change L, C, the damper or the targets, rerun, and read off new R and C values and the margins. The calculated values were not verified on the bench, since the first power-up of the breadboard was unsuccessful (see below).
 
