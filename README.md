@@ -121,7 +121,7 @@ R1-R3 and C1-C3 follow the SLVA662 naming. On the schematic, the compensator's R
 <p align="center">
   <img src="images/matlab_plant_bode.png" width="420">
   &nbsp;&nbsp;
-  <img src="images/matlab_compensator_bode.png" width="420">
+  <img src="images/Matlab_compensator_bode.png" width="420">
 </p>
 <p align="center"><em>Figure 7 (left): Bode plot of the plant at the worst-case load (155 mA). Figure 8 (right): Bode plot of the Type-III compensator.</em></p>
 
