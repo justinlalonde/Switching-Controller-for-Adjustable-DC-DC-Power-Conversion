@@ -53,7 +53,9 @@ I put the project on hold after Phase 2. This repository documents the design, t
 ## System Architecture
 The signal path of Phase 2 is: the FPGA sets the reference through the DAC, the Type-III compensator compares the divided output voltage to that reference and produces the error voltage V<sub>E</sub>, and the comparator compares V<sub>E</sub> to the ramp. The comparator output (`COMP_OUT`) goes back to the FPGA, which resets the ramp each switching period and generates the high-side and low-side gate commands with dead time for the gate driver.
 
-<!-- TODO: block diagram image (reference DAC -> compensator -> comparator/ramp -> FPGA dead time -> gate driver -> power stage), then add: <img src="images/block_diagram.png" width="900"> -->
+<p align="center">
+  <img src="images/block_diagram.png" width="900">
+</p>
 
 Here's an overview of what each block does:
 
@@ -87,7 +89,11 @@ i.e. a second-order system with resonance f<sub>0</sub> = 1/(2π) · sqrt((R + R
 ## Simulation
 The switching circuit was simulated in time domain with *Simulink / Simscape Electrical* to size the inductor and capacitors and study startup. With L = 47 µH, C = 66 µF and a 10 Ω load, the output rings for a long time at startup, as predicted by the model above (damping ratio of about 0.07 including the inductor resistance).
 
-<!-- TODO: add the startup plot, e.g. <img src="images/startup_ringing.png" width="500"> -->
+The plot below shows the same startup with the averaged small-signal model (MATLAB, duty-cycle step to D = 0.42 for a 5 V target, 10 Ω load). With the LC filter alone the output peaks near 9 V (about 80 % overshoot) and rings at about 2.9 kHz for several milliseconds, which is what motivated adding the RC damper (0.92 Ω in series with 220 µF) and a feedback loop. With the damper, the peak drops to about 6.6 V and the ringing is gone after about 1 ms.
+
+<p align="center">
+  <img src="images/matlab_startup_ringing.png" width="550">
+</p>
 
 ## Compensator Design (MATLAB)
 The Type-III compensator around the op-amp (R1-R3, C1-C3, notation of TI's SLVA662 [[4]](#references)) was sized with the MATLAB script [`type3_compensator_design.m`](matlab/type3_compensator_design.m) (helpers [`mybode.m`](matlab/mybode.m) and [`mypzmap.m`](matlab/mypzmap.m) replace `bode()` and `pzmap()`, which did not work on MATLAB Online). The script goes in four steps:
