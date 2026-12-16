@@ -145,8 +145,6 @@ The script was used to pick the compensator values *before* building the control
 
 **Note on the ramp amplitude.** The script uses a PWM ramp amplitude of V<sub>m</sub> = 10 V as a design target. The ramp on the Phase 2 schematic as drawn peaks near 3 V (1.6 V reference charging C32 through R6, then the op-amp stage U4B with a gain of 1 + R8/R7 = 2). Since that gain is set by R7 and R8, it is raised during prototyping to match the V<sub>m</sub> assumed in the design: the ramp peaks near 1.5 V before U4B, so a gain of about 6.5 (for example R7 = 10 kΩ and R8 = 56 kΩ) gives a ramp of about 10 V, as long as the output of U4B stays within its supply rails and covers the range of V<sub>E</sub>. The ramp is an exponential RC charge and not a straight line, so the modulator gain of 1/V<sub>m</sub> is an approximation.
 
-**Note on the output range.** As drawn (R12 = 10 kΩ, R4 = 27 kΩ), V<sub>OUT</sub> = 1.37 · V<sub>REF</sub>, so a 3.3 V DAC reaches at most about 4.5 V, which is below the 5 V design point and the 12 V target. Swapping the two resistors (27 kΩ in series, 10 kΩ to ground) gives 3.7 · V<sub>REF</sub>, about 12.2 V at 3.3 V. In that case the compensator input resistor becomes 27 kΩ and the compensator is scaled accordingly (resistors × 2.7, capacitors ÷ 2.7), which leaves the loop response unchanged.
-
 ## Testing and Lessons Learned
 
 **Coming soon...**
