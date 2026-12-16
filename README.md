@@ -5,7 +5,7 @@ Discrete-component synchronous buck converter with an analog Type-III voltage-mo
 **Month 2026 - Month 2026 (on hold)**
 
 <p align="center">
-  <img src="images/breadboard.jpg" width="1000">
+  <img src="docs/images/breadboard.jpg" width="1000">
 </p>
 <!-- TODO: breadboard photo, or the Phase 2 schematic image if you prefer -->
 
@@ -76,7 +76,7 @@ Here's an overview of what each block does:
 Full schematics (KiCad): [`hardware/schematics/`](hardware/schematics/).
 
 ## Small-Signal Model
-I derived the control-to-output transfer function of the synchronous buck from the two switch states (state-space averaging, linearization around an operating point). The full derivation is in [`docs/math/small_signal_model.pdf`](docs/math/small_signal_model.pdf). The result is
+I derived the control-to-output transfer function of the synchronous buck from the two switch states (state-space averaging, linearization around an operating point), following the approach of Nwachukwu's paper on buck converter modelling and control [[1]](#references) and the MIT 6.622 Power Electronics lectures [[2]](#references). The full derivation is in [`docs/math/small_signal_model.pdf`](docs/math/small_signal_model.pdf). The result is
 
 ```
 Gvd(s) = R·Vg / ( R·L·C·s² + (R·C·RL + L)·s + (R + RL) )
@@ -109,7 +109,8 @@ The switching circuit was simulated in time domain with *Simulink / Simscape Ele
 3. Add the digital features of Phase 4 (CCM/DCM detection, frequency foldback, digitally adjustable output voltage and current limit), and move the design to a PCB.
 
 ## References
-- Texas Instruments, [*LM25141-Q1* datasheet](https://www.ti.com/product/LM25141-Q1)
-- Texas Instruments, *Type II/III Compensator Design with an Op-Amp*, SLVA662
-- *State-Space Modeling and PI Compensator Design for a Buck Converter*, [arXiv:2507.09115](https://arxiv.org/abs/2507.09115)
-- Texas Instruments, [*UCC27211* datasheet](https://www.ti.com/product/UCC27211)
+1. S. E. Nwachukwu, *Modelling and Control of a Buck Converter Using State-Space Averaging and Classical Feedback Techniques*, [arXiv:2507.09115](https://arxiv.org/abs/2507.09115), 2025 (main source for the state-space averaging derivation)
+2. D. J. Perreault, *6.622 Power Electronics*, [MIT OpenCourseWare, Spring 2023](https://ocw.mit.edu/courses/6-622-power-electronics-spring-2023/) (lecture videos and notes)
+3. Texas Instruments, [*LM25141-Q1* datasheet](https://www.ti.com/product/LM25141-Q1)
+4. Texas Instruments, *Type II/III Compensator Design with an Op-Amp*, SLVA662
+5. Texas Instruments, [*UCC27211* datasheet](https://www.ti.com/product/UCC27211)
