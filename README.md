@@ -150,7 +150,7 @@ The script was used to pick the compensator values *before* building the control
 **Coming soon...**
 
 ## Future Improvements
-1. Compare the predicted loop response of the Type-III compensator to bench measurements, and recheck the ramp amplitude (R7/R8) and the feedback divider orientation (output range) on the board.
+1. Compare the predicted loop response of the Type-III compensator to bench measurements, and recheck the ramp amplitude (R7/R8) and the feedback divider on the board.
 
 2. Move to peak current-mode control (Phase 3) with a current-sense amplifier, an analog comparator and slope compensation, the way the *LM25141-Q1* does it, which would reduce the compensator to Type II.
 
