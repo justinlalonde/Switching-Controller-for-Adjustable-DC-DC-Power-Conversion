@@ -1,9 +1,9 @@
 # Switching Controller for Adjustable DC/DC Power Conversion
-Design of three different switching circuits for buck-converter-topology controllers using discrete analog and power electronics components and an FPGA board.
+Design of three different switching circuits for buck-converter-topology controllers (plus a fourth phase of digital features) using discrete analog and power electronics components with an FPGA board.
 
 **August 2026 - Today (on hold)**
 
-> ⚠️ **Project on hold.** Only Phases 1 and 2 were designed, and Phase 1 and 2 were built on breadboards but never brought up successfully. Phases 3 and 4 are still planned. See the [phase table](#project-overview) for the status of each phase.
+> ⚠️ **Project on hold.** Only Phases 1 and 2 were designed and built on breadboards, and neither was ever brought up successfully. Phases 3 and 4 are still planned. See the [phase table](#project-overview) for the status of each phase.
 
 <p align="center">
   <img src="images/Phase2_breadboard_view.jpg" width="600">
@@ -22,7 +22,7 @@ Design of three different switching circuits for buck-converter-topology control
 - [References](#references)
 
 ## Project Overview
-After my [digital oscilloscope](https://github.com/justinlalonde/Digital-Oscilloscope-and-Arbitrary-Function-Generator) project, where I learned RTL design, I wanted a project as close to the design of an integrated circuit as I could get with discrete parts. Since I'm interested in power electronics, I chose a DC/DC buck converter, built to replicate how a real buck controller IC works internally, using for example the *TI LM25141-Q1* (a peak current-mode controller driving external MOSFETs) as a reference.
+After my [digital oscilloscope](https://github.com/justinlalonde/Digital-Oscilloscope-and-Arbitrary-Function-Generator) project, where I learned RTL design, I wanted a project as close to the design of an integrated circuit as I could get with discrete parts. Since I'm interested in power electronics, I chose a DC/DC buck converter, built to replicate how a real buck controller IC works internally, using for example the *TI LM25141-Q1* (a peak current-mode controller driving external MOSFETs) as a reference [[3]](#references).
 
 The end goal was a fully adjustable buck converter, from 3 V up to V<sub>IN</sub> minus some dropout, with overcurrent protection and constant-voltage / constant-current operation. Design targets: 5 V to 20 V input, 3 V to 12 V output, 2 A maximum, switching frequency between 100 kHz and 400 kHz. To get there gradually, the project was split into four phases:
 
@@ -48,7 +48,7 @@ I put the project on hold in September after breadboard circuit failure during t
 ## Key Features
 **Phase 1: open-loop asynchronous buck**
 - *STP36NF06L* N-channel MOSFET as the high-side switch and *STPS1045D* Schottky diode as the freewheeling diode
-- *UCC27211D* gate driver, bootstrap capacitor between HB and HS, high-side input driven by the FPGA (low-side input grounded)
+- *UCC27211D* gate driver [[5]](#references), bootstrap capacitor between HB and HS, high-side input driven by the FPGA (low-side input grounded)
 - LC output filter made of a 47 µH inductor and three 22 µF ceramic capacitors (66 µF in total), plus a 220 µF electrolytic capacitor in the damping branch
 
 **Phase 2: synchronous voltage-mode buck**
